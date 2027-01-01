@@ -92,6 +92,8 @@ DOGECOIN_RPC_PORT_BASE = int(os.getenv("DOGECOIN_RPC_PORT_BASE", DOGE_BASE_RPC_P
 TEST_COINS_LIST = os.getenv("TEST_COINS_LIST", "bitcoin,monero")
 
 NUM_NODES = int(os.getenv("NUM_NODES", 3))
+# A slow regtest daemon may use the full increasing 15-attempt RPC retry period.
+PERSISTENT_NODE_STARTUP_WAIT = 150
 EXTRA_CONFIG_JSON = json.loads(os.getenv("EXTRA_CONFIG_JSON", "{}"))
 
 SIMPLEX_SERVER_FINGERPRINT = os.getenv("SIMPLEX_SERVER_FINGERPRINT", "")
@@ -244,7 +246,9 @@ def start_processes(self):
 
     wallets_password: str = os.getenv("TEST_WALLET_ENCRYPTION_PWD", None)
     for i in range(NUM_NODES):
-        waitForServer(self.delay_event, UI_PORT + i)
+        waitForServer(
+            self.delay_event, UI_PORT + i, wait_for=PERSISTENT_NODE_STARTUP_WAIT
+        )
         if wallets_password:
             read_json_api(UI_PORT + i, "unlock", {"password": wallets_password})
 
