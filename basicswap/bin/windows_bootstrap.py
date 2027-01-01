@@ -25,18 +25,11 @@ def _argument_value(name: str) -> str | None:
 
 
 def _meta_invocation() -> bool:
-    return any(
-        arg in ("--help", "-h", "--version", "-v")
-        for arg in sys.argv[1:]
-    )
+    return any(arg in ("--help", "-h", "--version", "-v") for arg in sys.argv[1:])
 
 
 def _normal_path(value: str | Path) -> str:
-    return os.path.normcase(
-        os.path.abspath(
-            os.path.expanduser(str(value))
-        )
-    )
+    return os.path.normcase(os.path.abspath(os.path.expanduser(str(value))))
 
 
 def _desktop_data_dir() -> Path | None:
@@ -50,9 +43,7 @@ def _desktop_data_dir() -> Path | None:
 
 def _read_pid(pid_file: Path) -> int | None:
     try:
-        value = pid_file.read_text(
-            encoding="utf-8"
-        ).strip()
+        value = pid_file.read_text(encoding="utf-8").strip()
 
         pid = int(value)
 
@@ -166,22 +157,14 @@ def _ensure_desktop_node(data_dir: Path) -> bool:
         )
         return True
 
-    print(
-        "[VMESH] VargaMesh Desktop node is not running."
-    )
-    print(
-        "[VMESH] Trying to start VargaMesh Desktop automatically..."
-    )
+    print("[VMESH] VargaMesh Desktop node is not running.")
+    print("[VMESH] Trying to start VargaMesh Desktop automatically...")
 
     if not _launch_vargamesh_desktop():
-        print(
-            "[VMESH] VargaMesh Desktop could not be started automatically."
-        )
+        print("[VMESH] VargaMesh Desktop could not be started automatically.")
         return False
 
-    print(
-        "[VMESH] Waiting for VargaMesh Desktop RPC..."
-    )
+    print("[VMESH] Waiting for VargaMesh Desktop RPC...")
 
     if not _wait_for_desktop_node(data_dir):
         print(
@@ -190,9 +173,7 @@ def _ensure_desktop_node(data_dir: Path) -> bool:
         )
         return False
 
-    print(
-        "[VMESH] VargaMesh Desktop node is ready."
-    )
+    print("[VMESH] VargaMesh Desktop node is ready.")
     return True
 
 
@@ -219,9 +200,7 @@ def _rpc_port_from_conf(data_dir: Path) -> int:
                 continue
 
             if line.lower().startswith("rpcport="):
-                return int(
-                    line.split("=", 1)[1].strip()
-                )
+                return int(line.split("=", 1)[1].strip())
     except Exception:
         pass
 
@@ -229,14 +208,11 @@ def _rpc_port_from_conf(data_dir: Path) -> int:
 
 
 def _prepare_executable() -> Path:
-    candidate = Path(sys.executable).resolve().with_name(
-        "basicswap-prepare.exe"
-    )
+    candidate = Path(sys.executable).resolve().with_name("basicswap-prepare.exe")
 
     if not candidate.exists():
         raise RuntimeError(
-            "basicswap-prepare.exe was not found next to "
-            "basicswap-run.exe."
+            "basicswap-prepare.exe was not found next to " "basicswap-run.exe."
         )
 
     return candidate
@@ -248,15 +224,11 @@ def _run_vmesh_addcoin(
 ) -> None:
     prepare_exe = _prepare_executable()
 
-    rpc_port = _rpc_port_from_conf(
-        desktop_data_dir
-    )
+    rpc_port = _rpc_port_from_conf(desktop_data_dir)
 
     env = os.environ.copy()
 
-    env["VMESH_DATA_DIR"] = str(
-        desktop_data_dir
-    )
+    env["VMESH_DATA_DIR"] = str(desktop_data_dir)
     env["VMESH_RPC_HOST"] = "127.0.0.1"
     env["VMESH_RPC_PORT"] = str(rpc_port)
 
@@ -268,12 +240,8 @@ def _run_vmesh_addcoin(
     ]
 
     print()
-    print(
-        "[VMESH] VargaMesh is not configured in BasicSwap."
-    )
-    print(
-        "[VMESH] Adding the existing VargaMesh Desktop node automatically..."
-    )
+    print("[VMESH] VargaMesh is not configured in BasicSwap.")
+    print("[VMESH] Adding the existing VargaMesh Desktop node automatically...")
     print(
         "[VMESH] Desktop data directory:",
         desktop_data_dir,
@@ -296,31 +264,20 @@ def _run_vmesh_addcoin(
             f"with exit code {result.returncode}."
         )
 
-    settings_path = (
-        basicswap_data_dir
-        / "basicswap.json"
-    )
+    settings_path = basicswap_data_dir / "basicswap.json"
 
-    settings = _load_settings(
-        settings_path
-    )
+    settings = _load_settings(settings_path)
 
-    if (
-        "vargamesh"
-        not in settings.get(
-            "chainclients",
-            {},
-        )
+    if "vargamesh" not in settings.get(
+        "chainclients",
+        {},
     ):
         raise RuntimeError(
-            "VargaMesh setup finished but vargamesh "
-            "is missing from basicswap.json."
+            "VargaMesh setup finished but vargamesh " "is missing from basicswap.json."
         )
 
     print()
-    print(
-        "[VMESH] VargaMesh successfully added to BasicSwap."
-    )
+    print("[VMESH] VargaMesh successfully added to BasicSwap.")
     print(
         "[VMESH] BasicSwap uses dedicated swap wallets "
         "and does not replace the VargaMesh Desktop wallet."
@@ -335,41 +292,25 @@ def _bootstrap_windows_vmesh() -> None:
     if _meta_invocation():
         return
 
-    requested_data_dir = _argument_value(
-        "--datadir"
-    )
+    requested_data_dir = _argument_value("--datadir")
 
     if requested_data_dir:
-        basicswap_data_dir = Path(
-            requested_data_dir
-        ).expanduser()
+        basicswap_data_dir = Path(requested_data_dir).expanduser()
     else:
-        basicswap_data_dir = (
-            Path.home()
-            / ".basicswap"
-        )
+        basicswap_data_dir = Path.home() / ".basicswap"
 
-    settings_path = (
-        basicswap_data_dir
-        / "basicswap.json"
-    )
+    settings_path = basicswap_data_dir / "basicswap.json"
 
     if not settings_path.exists():
-        print(
-            "[VMESH] BasicSwap has not been initialised yet."
-        )
-        print(
-            "[VMESH] Run basicswap-prepare.exe once first."
-        )
+        print("[VMESH] BasicSwap has not been initialised yet.")
+        print("[VMESH] Run basicswap-prepare.exe once first.")
         print(
             "[VMESH] VMESH attachment will then be automatic "
             "on future basicswap-run.exe starts."
         )
         return
 
-    settings = _load_settings(
-        settings_path
-    )
+    settings = _load_settings(settings_path)
 
     chainclients = settings.get(
         "chainclients",
@@ -381,9 +322,7 @@ def _bootstrap_windows_vmesh() -> None:
     if desktop_data_dir is None:
         return
 
-    vmesh_settings = chainclients.get(
-        "vargamesh"
-    )
+    vmesh_settings = chainclients.get("vargamesh")
 
     if vmesh_settings is not None:
         configured_data_dir = vmesh_settings.get(
@@ -397,44 +336,26 @@ def _bootstrap_windows_vmesh() -> None:
                 False,
             )
             and configured_data_dir
-            and _normal_path(
-                configured_data_dir
-            )
-            == _normal_path(
-                desktop_data_dir
-            )
+            and _normal_path(configured_data_dir) == _normal_path(desktop_data_dir)
         )
 
         if uses_desktop_node:
-            if not _ensure_desktop_node(
-                desktop_data_dir
-            ):
+            if not _ensure_desktop_node(desktop_data_dir):
                 raise RuntimeError(
                     "VargaMesh is configured to use "
                     "VargaMesh Desktop, but the Desktop "
                     "node is unavailable."
                 )
 
-            print(
-                "[VMESH] VargaMesh already configured."
-            )
-            print(
-                "[VMESH] Reusing VargaMesh Desktop node."
-            )
+            print("[VMESH] VargaMesh already configured.")
+            print("[VMESH] Reusing VargaMesh Desktop node.")
 
         return
 
-    if not _ensure_desktop_node(
-        desktop_data_dir
-    ):
+    if not _ensure_desktop_node(desktop_data_dir):
         print()
-        print(
-            "[VMESH] VargaMesh Desktop not available."
-        )
-        print(
-            "[VMESH] Continuing BasicSwap without automatic "
-            "VMESH activation."
-        )
+        print("[VMESH] VargaMesh Desktop not available.")
+        print("[VMESH] Continuing BasicSwap without automatic " "VMESH activation.")
         print()
         return
 
@@ -451,9 +372,7 @@ def main():
         raise
     except Exception as exc:
         print()
-        print(
-            "[VMESH] Automatic Windows integration failed:"
-        )
+        print("[VMESH] Automatic Windows integration failed:")
         print(
             "[VMESH]",
             str(exc),
