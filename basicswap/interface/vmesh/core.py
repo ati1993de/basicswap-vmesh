@@ -12,7 +12,6 @@ from basicswap.interface.prepare_util import (
     PrepareContext,
 )
 
-
 VMESH_VERSION = os.getenv("VMESH_VERSION", "0.2.0")
 VMESH_VERSION_TAG = os.getenv("VMESH_VERSION_TAG", "")
 
@@ -43,9 +42,7 @@ class VMESHPrepare(CoinPrepareModule):
         if not local_app_data:
             return None
 
-        candidate = os.path.abspath(
-            os.path.join(local_app_data, "VargaMesh")
-        )
+        candidate = os.path.abspath(os.path.join(local_app_data, "VargaMesh"))
 
         required_files = (
             "vargamesh.conf",
@@ -82,42 +79,29 @@ class VMESHPrepare(CoinPrepareModule):
 
         config = {
             "connection_type": "rpc",
-
             # Setting VMESH_RPC_HOST / VMESH_RPC_PORT automatically
             # makes BasicSwap treat this as an externally managed node.
             "manage_daemon": (
-                False
-                if external_node
-                else ctx.should_manage_daemon(self.ticker)
+                False if external_node else ctx.should_manage_daemon(self.ticker)
             ),
             "external_node": external_node,
-
             "rpchost": VMESH_RPC_HOST,
             "rpcport": VMESH_RPC_PORT + ctx.port_offset,
-
             "onionport": VMESH_ONION_PORT + ctx.port_offset,
-
             "datadir": data_dir,
-
             "bindir": os.getenv(
                 "VMESH_BINDIR",
                 os.path.join(ctx.bin_dir, self.name),
             ),
-
             "port": VMESH_PORT + ctx.port_offset,
-
             "use_segwit": True,
             "use_csv": True,
-
             "blocks_confirmed": 1,
             "conf_target": 2,
-
             "core_version_no": self.version + self.version_tag,
-
             # VargaMesh v0.2.0 is based on modern Bitcoin Core RPC /
             # descriptor-wallet behaviour.
             "core_version_group": 28,
-
             "chain_lookups": "local",
         }
 
