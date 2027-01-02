@@ -76,6 +76,10 @@ NAMECOIN_PORT_BASE = int(os.getenv("NAMECOIN_PORT_BASE", NMC_BASE_PORT))
 NAMECOIN_RPC_PORT_BASE = int(os.getenv("NAMECOIN_RPC_PORT_BASE", NMC_BASE_RPC_PORT))
 NAMECOIN_TOR_PORT_BASE = int(os.getenv("NAMECOIN_TOR_PORT_BASE", NMC_BASE_TOR_PORT))
 
+VMESH_PORT_BASE = 24666
+VMESH_RPC_PORT_BASE = 24676
+VMESH_TOR_PORT_BASE = 24686
+
 XMR_BASE_P2P_PORT = 17792
 XMR_BASE_RPC_PORT = 29798
 XMR_BASE_WALLET_RPC_PORT = 29998
@@ -177,6 +181,41 @@ def run_prepare(
     os.environ["DOGE_PORT"] = str(DOGE_BASE_PORT)
     os.environ["DOGE_RPC_PORT"] = str(DOGECOIN_RPC_PORT_BASE)
 
+    if "vargamesh" in with_coins.split(","):
+        # Explicitly provisioned Linux native test binaries only: never attach a
+        # desktop or externally managed node, and never use imported credentials.
+        from tests.basicswap.native_vmesh_regtest import verify_binary
+
+        if os.name != "posix":
+            raise ValueError("VMESH regtest fixture requires Linux native binaries")
+        supported = {
+            "particl": ("part", "particld", "particl-cli"),
+            "bitcoin": ("btc", "bitcoind", "bitcoin-cli"),
+            "bitcoincash": ("bch", "bitcoind", "bitcoin-cli"),
+            "vargamesh": ("vmesh", "vargameshd", "vargamesh-cli"),
+        }
+        for name in set(with_coins.split(",")) | {"particl"}:
+            tag, daemon, cli = supported[name]
+            verify_binary(os.path.join(bins_path, name, daemon), tag)
+            verify_binary(os.path.join(bins_path, name, cli), tag + "-cli")
+        for prefix in ("PART", "BTC", "BCH", "VMESH"):
+            for suffix in (
+                "DATA_DIR",
+                "BINDIR",
+                "RPC_USER",
+                "RPC_PWD",
+                "WALLET_NAME",
+                "WATCH_WALLET_NAME",
+            ):
+                os.environ.pop(f"{prefix}_{suffix}", None)
+            os.environ[f"{prefix}_RPC_HOST"] = "127.0.0.1"
+            os.environ[f"{prefix}_MANAGE_DAEMON"] = "true"
+        os.environ["COINS_RPCBIND_IP"] = "127.0.0.1"
+        os.environ["VMESH_PORT"] = str(VMESH_PORT_BASE)
+        os.environ["VMESH_RPC_PORT"] = str(VMESH_RPC_PORT_BASE)
+        os.environ["VMESH_ONION_PORT"] = str(VMESH_TOR_PORT_BASE)
+        os.environ["VMESH_MANAGE_DAEMON"] = "true"
+
     testargs = [
         f'-datadir="{datadir_path}"',
         f'-bindir="{bins_path}"',
@@ -187,6 +226,8 @@ def run_prepare(
         "-noreleasesizecheck",
         "-xmrrestoreheight=0",
     ] + extra_args
+    if "vargamesh" in with_coins.split(","):
+        testargs.append("--nocores")
     if mnemonic_in:
         testargs.append(f'-particl_mnemonic="{mnemonic_in}"')
 
@@ -283,6 +324,33 @@ def run_prepare(
                     )
             for opt in EXTRA_CONFIG_JSON.get(f"btc{node_id}", []):
                 fp.write(opt + "\n")
+
+    if "vargamesh" in coins_array:
+        name = "vargamesh"
+        cs = settings["chainclients"][name]
+        assert cs["manage_daemon"] and not cs["external_node"]
+        assert os.path.realpath(cs["datadir"]) == os.path.realpath(
+            os.path.join(datadir_path, name)
+        )
+        config_filename = os.path.join(datadir_path, name, "vargamesh.conf")
+        with open(config_filename, "a") as fp:
+            fp.write(f"bind=127.0.0.1:{VMESH_PORT_BASE + node_id + port_ofs}\n")
+            fp.write(
+                f"bind=127.0.0.1:{VMESH_TOR_PORT_BASE + node_id + port_ofs}=onion\n"
+            )
+            fp.write("dnsseed=0\ndiscover=0\nlistenonion=0\nupnp=0\n")
+            if use_rpcauth:
+                salt = generate_salt(16)
+                rpc_user = "test_vmesh_" + str(node_id)
+                rpc_pass = "test_vmesh_pwd_" + str(node_id)
+                fp.write(
+                    f"rpcauth={rpc_user}:{salt}${password_to_hmac(salt, rpc_pass)}\n"
+                )
+                cs["rpcuser"] = rpc_user
+                cs["rpcpassword"] = rpc_pass
+            for ip in range(num_nodes):
+                if ip != node_id:
+                    fp.write(f"connect=127.0.0.1:{VMESH_PORT_BASE + ip + port_ofs}\n")
 
     if "litecoin" in coins_array:
         # Pruned nodes don't provide blocks

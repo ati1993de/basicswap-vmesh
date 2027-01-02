@@ -1,0 +1,155 @@
+name: VargaMesh native atomic swap regtest
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/vmesh-swaps.yml'
+      - 'basicswap/**'
+      - 'tests/**'
+      - 'requirements.txt'
+      - 'pyproject.toml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/vmesh-swaps.yml'
+      - 'basicswap/**'
+      - 'tests/**'
+      - 'requirements.txt'
+      - 'pyproject.toml'
+
+permissions:
+  contents: read
+
+jobs:
+  native-transactions:
+    name: Native BTC/BCH/VMESH claims and refunds (all four directions)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Install existing hash-pinned BasicSwap dependencies
+        run: |
+          python -m pip install -r requirements.txt --require-hashes
+          python -m pip install '.[dev]'
+      - name: Verify published release archives and stage test binaries only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-fixture
+          cd native-fixture
+          curl --fail --location --retry 2 -o btc.tar.gz https://bitcoincore.org/bin/bitcoin-core-29.4/bitcoin-29.4-x86_64-linux-gnu.tar.gz
+          curl --fail --location --retry 2 -o bch.tar.gz https://github.com/bitcoin-cash-node/bitcoin-cash-node/releases/download/v29.1.0/bitcoin-cash-node-29.1.0-x86_64-linux-gnu.tar.gz
+          curl --fail --location --retry 2 -o vmesh.tar.gz https://github.com/ati1993de/vargamesh-core/releases/download/v0.3.3/vargamesh-core-0.3.3-linux-x86_64.tar.gz
+          curl --fail --location --retry 2 -o part.tar.gz https://github.com/particl/particl-core/releases/download/v27.2.5.0/particl-27.2.5.0_nousb-x86_64-linux-gnu.tar.gz
+          sha256sum --check <<'HASHES'
+          e15bff6f6d21a315c4af25d2e8ae933a22bd51e924e0e90ab0474e1e11516331  btc.tar.gz
+          2d52f6c3091351095839415bfd9ad6ee5cdd34aa6c726f2078ae28aa9015acc4  bch.tar.gz
+          d9a541356d90fa4ae9ad135d9a27704395be41adcad4f745009877a3bc50badb  vmesh.tar.gz
+          078928748b50c3d952989523157340f806ce022034e8abbd35dd92dd4a2808e8  part.tar.gz
+          HASHES
+          mkdir -p bin/{bitcoin,bitcoincash,vargamesh,particl}
+          tar xzf btc.tar.gz bitcoin-29.4/bin/bitcoind bitcoin-29.4/bin/bitcoin-cli
+          tar xzf bch.tar.gz bitcoin-cash-node-29.1.0/bin/bitcoind bitcoin-cash-node-29.1.0/bin/bitcoin-cli
+          tar xzf vmesh.tar.gz vargamesh-core-0.3.3-linux-x86_64/bin/vargameshd vargamesh-core-0.3.3-linux-x86_64/bin/vargamesh-cli
+          tar xzf part.tar.gz particl-27.2.5.0_nousb/bin/particld particl-27.2.5.0_nousb/bin/particl-cli
+          cp bitcoin-29.4/bin/bitcoind bin/bitcoin/
+          cp bitcoin-29.4/bin/bitcoin-cli bin/bitcoin/
+          cp bitcoin-cash-node-29.1.0/bin/bitcoind bin/bitcoincash/
+          cp bitcoin-cash-node-29.1.0/bin/bitcoin-cli bin/bitcoincash/
+          cp vargamesh-core-0.3.3-linux-x86_64/bin/vargameshd bin/vargamesh/
+          cp vargamesh-core-0.3.3-linux-x86_64/bin/vargamesh-cli bin/vargamesh/
+          cp particl-27.2.5.0_nousb/bin/particld bin/particl/
+          cp particl-27.2.5.0_nousb/bin/particl-cli bin/particl/
+          sha256sum --check <<'HASHES'
+          f459a92c0dc3122d6a5c653d431331a3d7c0b0c01de21305b8ca9e5e64c1746f  bin/bitcoin/bitcoind
+          e3a53b15ecfda3b2ddc692d9a5aee4eacfcaea19c1070cb0f95e373a34ba518e  bin/bitcoin/bitcoin-cli
+          c56cd18435c50c2c621df6d8fb93567531209a081ecc2c7b044cd5a7b361e31e  bin/bitcoincash/bitcoind
+          50bbaa5c851d83afcb774b789ac9dd1820214d2f126431d763b2c55b83747aa4  bin/bitcoincash/bitcoin-cli
+          1cf312f98e8e75cc0af7471bb8b14bfc1da26b8d1cf3160e91593bf53a13274c  bin/vargamesh/vargameshd
+          5a9238ebfdf53bf5e015da4afbb64f30128a08b43e6efbfdf0e18043ad9155ea  bin/vargamesh/vargamesh-cli
+          dbe80c4b93f26ce60069cd5222ade22396d8cad2de31f7865a2624a695a12005  bin/particl/particld
+          645a8c9c4d04911a6d11e5e4afb9c280dca1604935fa9caeb0043fa950fdb613  bin/particl/particl-cli
+          HASHES
+      - name: Exercise actual native transaction, signature and refund paths
+        run: |
+          python tests/basicswap/native_vmesh_regtest.py \
+            --btc-bin native-fixture/bin/bitcoin/bitcoind \
+            --bch-bin native-fixture/bin/bitcoincash/bitcoind \
+            --vmesh-bin native-fixture/bin/vargamesh/vargameshd
+      - name: Preserve verified executable-only fixture
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-vmesh-regtest-cores
+          path: native-fixture/bin/
+          retention-days: 1
+          if-no-files-found: error
+
+  distributed-swap:
+    name: Full BasicSwap regtest ${{ matrix.a }} to ${{ matrix.b }}
+    needs: native-transactions
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - a: bitcoin
+            b: vargamesh
+          - a: vargamesh
+            b: bitcoin
+          - a: bitcoincash
+            b: vargamesh
+          - a: vargamesh
+            b: bitcoincash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Install existing hash-pinned BasicSwap dependencies
+        run: |
+          python -m pip install -r requirements.txt --require-hashes
+          python -m pip install '.[dev]'
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-vmesh-regtest-cores
+          path: native-fixture/bin/
+      - name: Reverify binaries; run existing offer/bid/accept and recovery assertions
+        shell: bash
+        env:
+          TEST_COIN_A: ${{ matrix.a }}
+          TEST_COIN_B: ${{ matrix.b }}
+          TEST_COINS_LIST: '${{ matrix.a }},${{ matrix.b }}'
+          VMESH_VERSION: '0.3.3'
+          BITCOIN_RPC_PORT_BASE: '22792'
+          BITCOIN_PORT_BASE: '21792'
+          BITCOIN_TOR_PORT_BASE: '23792'
+          BITCOINCASH_RPC_PORT_BASE: '24792'
+        run: |
+          set -euo pipefail
+          cd native-fixture/bin
+          sha256sum --check <<'HASHES'
+          f459a92c0dc3122d6a5c653d431331a3d7c0b0c01de21305b8ca9e5e64c1746f  bitcoin/bitcoind
+          e3a53b15ecfda3b2ddc692d9a5aee4eacfcaea19c1070cb0f95e373a34ba518e  bitcoin/bitcoin-cli
+          c56cd18435c50c2c621df6d8fb93567531209a081ecc2c7b044cd5a7b361e31e  bitcoincash/bitcoind
+          50bbaa5c851d83afcb774b789ac9dd1820214d2f126431d763b2c55b83747aa4  bitcoincash/bitcoin-cli
+          1cf312f98e8e75cc0af7471bb8b14bfc1da26b8d1cf3160e91593bf53a13274c  vargamesh/vargameshd
+          5a9238ebfdf53bf5e015da4afbb64f30128a08b43e6efbfdf0e18043ad9155ea  vargamesh/vargamesh-cli
+          dbe80c4b93f26ce60069cd5222ade22396d8cad2de31f7865a2624a695a12005  particl/particld
+          645a8c9c4d04911a6d11e5e4afb9c280dca1604935fa9caeb0043fa950fdb613  particl/particl-cli
+          HASHES
+          chmod +x */*d */*-cli
+          cd ../..
+          export TEST_PATH="$RUNNER_TEMP/bsx-vmesh-regtest"
+          export PYTHONPATH="$PWD"
+          mkdir -m700 -p "$TEST_PATH/bin"
+          cp -r native-fixture/bin/* "$TEST_PATH/bin/"
+          pytest -v -s -x tests/basicswap/test_coins.py
