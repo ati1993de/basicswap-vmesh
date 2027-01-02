@@ -40,6 +40,13 @@ logger.level = logging.DEBUG
 logger.addHandler(logging.StreamHandler(sys.stdout))
 
 
+def copy_fixture_binaries(test_dir, cache_dir):
+    """Use a private writable copy; preparation may extract over executables."""
+    if cache_dir != "":
+        os.makedirs(test_dir)
+        shutil.copytree(cache_dir, os.path.join(test_dir, "bin"))
+
+
 def start_prepare(args, env_pairs=[]):
     for pair in env_pairs:
         os.environ[pair[0]] = pair[1]
@@ -90,9 +97,7 @@ class Test(unittest.TestCase):
     def test_plain(self):
         if os.path.exists(test_path_plain):
             shutil.rmtree(test_path_plain)
-        if bin_path != "":
-            os.makedirs(test_path_plain)
-            os.symlink(bin_path, os.path.join(test_path_plain, "bin"))
+        copy_fixture_binaries(test_path_plain, bin_path)
 
         testargs = (
             "basicswap-prepare",
@@ -284,9 +289,7 @@ class Test(unittest.TestCase):
     def test_encrypted(self):
         if os.path.exists(test_path_encrypted):
             shutil.rmtree(test_path_encrypted)
-        if bin_path != "":
-            os.makedirs(test_path_encrypted)
-            os.symlink(bin_path, os.path.join(test_path_encrypted, "bin"))
+        copy_fixture_binaries(test_path_encrypted, bin_path)
 
         env_vars = [
             ("WALLET_ENCRYPTION_PWD", "test123"),
@@ -331,9 +334,7 @@ class Test(unittest.TestCase):
     def test_encrypt(self):
         if os.path.exists(test_path_encrypt):
             shutil.rmtree(test_path_encrypt)
-        if bin_path != "":
-            os.makedirs(test_path_encrypt)
-            os.symlink(bin_path, os.path.join(test_path_encrypt, "bin"))
+        copy_fixture_binaries(test_path_encrypt, bin_path)
 
         testargs = (
             "basicswap-prepare",
@@ -391,6 +392,12 @@ class Test(unittest.TestCase):
         process.terminate()
         process.join()
         assert process.exitcode == 0
+        # runClient records daemon PIDs that failed to exit in this file.
+        # Do not let a successful parent exit mask a timed-out native child.
+        with open(os.path.join(test_path_encrypt, ".pids")) as fp:
+            assert (
+                not fp.read().strip()
+            ), "Native wallet fixture did not shut down cleanly"
 
 
 if __name__ == "__main__":
