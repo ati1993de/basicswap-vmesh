@@ -189,14 +189,15 @@ def run_prepare(
         if os.name != "posix":
             raise ValueError("VMESH regtest fixture requires Linux native binaries")
         supported = {
-            "particl": ("part", "particld"),
-            "bitcoin": ("btc", "bitcoind"),
-            "bitcoincash": ("bch", "bitcoind"),
-            "vargamesh": ("vmesh", "vargameshd"),
+            "particl": ("part", "particld", "particl-cli"),
+            "bitcoin": ("btc", "bitcoind", "bitcoin-cli"),
+            "bitcoincash": ("bch", "bitcoind", "bitcoin-cli"),
+            "vargamesh": ("vmesh", "vargameshd", "vargamesh-cli"),
         }
         for name in set(with_coins.split(",")) | {"particl"}:
-            tag, binary = supported[name]
-            verify_binary(os.path.join(bins_path, name, binary), tag)
+            tag, daemon, cli = supported[name]
+            verify_binary(os.path.join(bins_path, name, daemon), tag)
+            verify_binary(os.path.join(bins_path, name, cli), tag + "-cli")
         for prefix in ("PART", "BTC", "BCH", "VMESH"):
             for suffix in (
                 "DATA_DIR",

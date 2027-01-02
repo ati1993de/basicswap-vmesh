@@ -25,6 +25,10 @@ from basicswap.contrib.test_framework.script import CScript
 # Only these independently verified release executables are allowed. Never point
 # this test at a running node or an existing data directory.
 EXPECTED_BINARY_SHA256 = {
+    "btc-cli": "e3a53b15ecfda3b2ddc692d9a5aee4eacfcaea19c1070cb0f95e373a34ba518e",
+    "bch-cli": "50bbaa5c851d83afcb774b789ac9dd1820214d2f126431d763b2c55b83747aa4",
+    "vmesh-cli": "5a9238ebfdf53bf5e015da4afbb64f30128a08b43e6efbfdf0e18043ad9155ea",
+    "part-cli": "645a8c9c4d04911a6d11e5e4afb9c280dca1604935fa9caeb0043fa950fdb613",
     "part": "dbe80c4b93f26ce60069cd5222ade22396d8cad2de31f7865a2624a695a12005",
     "btc": "f459a92c0dc3122d6a5c653d431331a3d7c0b0c01de21305b8ca9e5e64c1746f",
     "bch": "c56cd18435c50c2c621df6d8fb93567531209a081ecc2c7b044cd5a7b361e31e",

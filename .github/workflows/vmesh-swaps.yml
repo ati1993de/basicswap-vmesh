@@ -54,19 +54,27 @@ jobs:
           078928748b50c3d952989523157340f806ce022034e8abbd35dd92dd4a2808e8  part.tar.gz
           HASHES
           mkdir -p bin/{bitcoin,bitcoincash,vargamesh,particl}
-          tar xzf btc.tar.gz bitcoin-29.4/bin/bitcoind
-          tar xzf bch.tar.gz bitcoin-cash-node-29.1.0/bin/bitcoind
-          tar xzf vmesh.tar.gz vargamesh-core-0.3.3-linux-x86_64/bin/vargameshd
-          tar xzf part.tar.gz particl-27.2.5.0_nousb/bin/particld
+          tar xzf btc.tar.gz bitcoin-29.4/bin/bitcoind bitcoin-29.4/bin/bitcoin-cli
+          tar xzf bch.tar.gz bitcoin-cash-node-29.1.0/bin/bitcoind bitcoin-cash-node-29.1.0/bin/bitcoin-cli
+          tar xzf vmesh.tar.gz vargamesh-core-0.3.3-linux-x86_64/bin/vargameshd vargamesh-core-0.3.3-linux-x86_64/bin/vargamesh-cli
+          tar xzf part.tar.gz particl-27.2.5.0_nousb/bin/particld particl-27.2.5.0_nousb/bin/particl-cli
           cp bitcoin-29.4/bin/bitcoind bin/bitcoin/
+          cp bitcoin-29.4/bin/bitcoin-cli bin/bitcoin/
           cp bitcoin-cash-node-29.1.0/bin/bitcoind bin/bitcoincash/
+          cp bitcoin-cash-node-29.1.0/bin/bitcoin-cli bin/bitcoincash/
           cp vargamesh-core-0.3.3-linux-x86_64/bin/vargameshd bin/vargamesh/
+          cp vargamesh-core-0.3.3-linux-x86_64/bin/vargamesh-cli bin/vargamesh/
           cp particl-27.2.5.0_nousb/bin/particld bin/particl/
+          cp particl-27.2.5.0_nousb/bin/particl-cli bin/particl/
           sha256sum --check <<'HASHES'
           f459a92c0dc3122d6a5c653d431331a3d7c0b0c01de21305b8ca9e5e64c1746f  bin/bitcoin/bitcoind
+          e3a53b15ecfda3b2ddc692d9a5aee4eacfcaea19c1070cb0f95e373a34ba518e  bin/bitcoin/bitcoin-cli
           c56cd18435c50c2c621df6d8fb93567531209a081ecc2c7b044cd5a7b361e31e  bin/bitcoincash/bitcoind
+          50bbaa5c851d83afcb774b789ac9dd1820214d2f126431d763b2c55b83747aa4  bin/bitcoincash/bitcoin-cli
           1cf312f98e8e75cc0af7471bb8b14bfc1da26b8d1cf3160e91593bf53a13274c  bin/vargamesh/vargameshd
+          5a9238ebfdf53bf5e015da4afbb64f30128a08b43e6efbfdf0e18043ad9155ea  bin/vargamesh/vargamesh-cli
           dbe80c4b93f26ce60069cd5222ade22396d8cad2de31f7865a2624a695a12005  bin/particl/particld
+          645a8c9c4d04911a6d11e5e4afb9c280dca1604935fa9caeb0043fa950fdb613  bin/particl/particl-cli
           HASHES
       - name: Exercise actual native transaction, signature and refund paths
         run: |
@@ -130,11 +138,15 @@ jobs:
           cd native-fixture/bin
           sha256sum --check <<'HASHES'
           f459a92c0dc3122d6a5c653d431331a3d7c0b0c01de21305b8ca9e5e64c1746f  bitcoin/bitcoind
+          e3a53b15ecfda3b2ddc692d9a5aee4eacfcaea19c1070cb0f95e373a34ba518e  bitcoin/bitcoin-cli
           c56cd18435c50c2c621df6d8fb93567531209a081ecc2c7b044cd5a7b361e31e  bitcoincash/bitcoind
+          50bbaa5c851d83afcb774b789ac9dd1820214d2f126431d763b2c55b83747aa4  bitcoincash/bitcoin-cli
           1cf312f98e8e75cc0af7471bb8b14bfc1da26b8d1cf3160e91593bf53a13274c  vargamesh/vargameshd
+          5a9238ebfdf53bf5e015da4afbb64f30128a08b43e6efbfdf0e18043ad9155ea  vargamesh/vargamesh-cli
           dbe80c4b93f26ce60069cd5222ade22396d8cad2de31f7865a2624a695a12005  particl/particld
+          645a8c9c4d04911a6d11e5e4afb9c280dca1604935fa9caeb0043fa950fdb613  particl/particl-cli
           HASHES
-          chmod +x */*d
+          chmod +x */*d */*-cli
           cd ../..
           export TEST_PATH="$RUNNER_TEMP/bsx-vmesh-regtest"
           export PYTHONPATH="$PWD"
