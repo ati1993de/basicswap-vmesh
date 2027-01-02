@@ -7,7 +7,7 @@ native SegWit.
 
 Project website:
 
-https://vargacoin.com
+https://vargamesh.com
 
 VargaMesh Core source:
 
@@ -22,6 +22,15 @@ The software does not require custody of user funds.
 Users operate their own wallets and retain their own private keys.
 
 Offers are exchanged using BasicSwap's decentralized messaging system.
+
+## BTC and BCH pairs
+
+See the [native atomic swap test workflow](.github/workflows/vmesh-swaps.yml)
+and [reproduction instructions](README.md#native-btc-and-bch-swap-verification).
+BTC/VMESH uses native SegWit adaptor signatures; BCH/VMESH uses the existing
+Bitcoin Cash covenant path when BCH is chain A, and native BCH P2PKH with
+FORKID when BCH is chain B. Both directions must pass independent native and
+full distributed regtest gates. Experimental only; no mainnet readiness claim.
 
 ## Mainnet
 

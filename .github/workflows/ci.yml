@@ -219,6 +219,26 @@ jobs:
             firefox: "true"
             command: |
               export TEST_PATH=/tmp/test_persistent
+              # Keep this fixture's BTC listener ports outside the Linux runner's
+              # ephemeral-client range. Check all three native nodes before setup.
+              export BITCOIN_RPC_PORT_BASE=22792
+              export BITCOIN_PORT_BASE=21792
+              export BITCOIN_TOR_PORT_BASE=23792
+              python - <<'PY'
+              import os, socket
+              from contextlib import ExitStack
+              low, high = map(int, open('/proc/sys/net/ipv4/ip_local_port_range').read().split())
+              offset = int(os.getenv('PORT_OFS', '1'))
+              with ExitStack() as stack:
+                  for name in ('BITCOIN_RPC_PORT_BASE', 'BITCOIN_PORT_BASE', 'BITCOIN_TOR_PORT_BASE'):
+                      for node in range(3):
+                          port = int(os.environ[name]) + offset + node
+                          if low <= port <= high:
+                              raise SystemExit(f'Selenium fixture port {port} is ephemeral')
+                          sock = stack.enter_context(socket.socket())
+                          sock.bind(('127.0.0.1', port))
+              print('Verified fixture BTC listener ports are available and outside the ephemeral range')
+              PY
               mkdir -p ${TEST_PATH}/bin
               cp -r $BIN_DIR/* ${TEST_PATH}/bin/
               export PYTHONPATH=$(pwd)
@@ -255,11 +275,11 @@ jobs:
               echo "=== SELENIUM BACKGROUND LOG ==="
               cat /tmp/log.txt
               for i in 0 1 2; do
-                for file in core_stderr.log regtest/debug.log; do
+                for file in core_stdout.log core_stderr.log regtest/debug.log; do
                   path="/tmp/test_persistent/client$i/bitcoin/$file"
                   if [ -f "$path" ]; then
                     echo "=== Bitcoin client$i startup errors ($file) ==="
-                    grep -Ei 'unable to bind|failed to listen|fatal|error:|error while|address already in use' "$path" | tail -n 30 || true
+                    grep -Ei 'unable to bind|failed to listen|fatal|error:|error while|address already in use|not permitted|permission denied|exception|init message:|Binding RPC' "$path" | tail -n 30 || true
                   fi
                 done
               done

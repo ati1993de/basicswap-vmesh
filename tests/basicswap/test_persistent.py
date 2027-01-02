@@ -68,6 +68,7 @@ from tests.basicswap.util.harness import (
     NMC_BASE_RPC_PORT,
     PIVX_RPC_PORT_BASE,
     TEST_PATH,
+    VMESH_RPC_PORT_BASE,
     XMR_BASE_RPC_PORT,
     prepare_nodes,
 )
@@ -92,7 +93,7 @@ DOGECOIN_RPC_PORT_BASE = int(os.getenv("DOGECOIN_RPC_PORT_BASE", DOGE_BASE_RPC_P
 TEST_COINS_LIST = os.getenv("TEST_COINS_LIST", "bitcoin,monero")
 
 NUM_NODES = int(os.getenv("NUM_NODES", 3))
-# A slow regtest daemon may use the full increasing 15-attempt RPC retry period.
+# Bound the HTTP-server wait after the independent wallet preparation phase.
 PERSISTENT_NODE_STARTUP_WAIT = 150
 EXTRA_CONFIG_JSON = json.loads(os.getenv("EXTRA_CONFIG_JSON", "{}"))
 
@@ -142,6 +143,8 @@ def updateThread(cls):
         try:
             if cls.btc_addr is not None:
                 cls.callbtcrpc(0, "generatetoaddress", [1, cls.btc_addr])
+            if cls.vmesh_addr is not None:
+                cls.callvmeshrpc(0, "generatetoaddress", [1, cls.vmesh_addr])
             if cls.ltc_addr is not None:
                 cls.callltcrpc(0, "generatetoaddress", [1, cls.ltc_addr])
             if cls.nmc_addr is not None:
@@ -313,6 +316,18 @@ def start_processes(self):
             logging.info(f"Mining {num_blocks} Bitcoin blocks to {self.btc_addr}")
             self.callbtcrpc(0, "generatetoaddress", [num_blocks, self.btc_addr])
         logging.info("BTC blocks: {}".format(self.callbtcrpc(0, "getblockcount")))
+
+    if "vargamesh" in self.test_coins_list:
+        self.callvmeshrpc = make_rpc_func(
+            VMESH_RPC_PORT_BASE + PORT_OFS,
+            "test_vmesh_{0}:test_vmesh_pwd_{0}",
+            default_wallet="bsx_wallet",
+        )
+        self.vmesh_addr = self.callvmeshrpc(
+            0, "getnewaddress", ["mining_addr", "bech32"]
+        )
+        if self.callvmeshrpc(0, "getblockcount") < 500:
+            self.callvmeshrpc(0, "generatetoaddress", [500, self.vmesh_addr])
 
     if "litecoin" in self.test_coins_list:
         self.callltcrpc = make_rpc_func(
@@ -569,6 +584,7 @@ class BaseTestWithPrepare(unittest.TestCase):
     update_thread_dcr = None
     processes = []
     btc_addr = None
+    vmesh_addr = None
     ltc_addr = None
     dcr_addr = "SsppG7KLiH52NC7iJmUVGVq89FLS83E5vho"
     dcr_acc = None
